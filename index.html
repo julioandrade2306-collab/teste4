@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  
+  <title>Formulários</title>
+  
+  <style>
+    /* Reset simples para manter consistência */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background-color: #a5b2c4;
+      color: #000000;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #222;
+    }
+
+    form {
+      background: #4b8985;
+      border-radius: 10px;
+      max-width: 600px;
+      margin: auto;
+      padding: 20px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      margin-top: 20px;
+      padding: 10px;
+      background-color: #08bdbd;
+      color: #000000;
+      border-radius: 5px;
+      font-size: 18px;
+    }
+
+    select, input[type="text"], button {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+
+    label {
+      display: block;
+      margin: 5px 0;
+      cursor: pointer;
+    }
+
+    input[type="checkbox"], input[type="radio"] {
+      margin-right: 8px;
+    }
+
+    button {
+      background: #0ed4d4;
+      color: #fff;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    button:hover {
+      background: #27b5b5;
+    }
+  </style>
+</head>
+<body>
+  <h1>Formulários</h1>
+
+  <!-- Formulário conectado ao Google Sheets -->
+  <form name="submit-to-google-sheet">
+    <h1>Cadastro</h1>
+
+    <!-- Pergunta com menu suspenso -->
+    <h2>Nome:</h2>
+    <input name="sugestao" type="text" placeholder="Nome">
+
+    <h2>CPF</h2>
+    <input name="sugestao" type="text" placeholder="CPF">
+
+    <h2>Endereço:</h2>
+    <input name="sugestao" type="text" placeholder="Endreço">
+    
+    <h2>Nivel de escolaridade:</h2>
+    <input name="sugestao" type="text" placeholder="Escolaridade">
+
+
+    <!-- Pergunta com checkboxes -->
+    <h2>Como você se indentifica</h2>
+    <label><input type="radio" name="brinde" value="camisa"> Masculino</label>
+    <label><input type="radio" name="brinde" value="ingresso"> Feminino</label>
+    <label><input type="radio" name="brinde" value="ingresso"> Outros</label>
+
+
+
+    <h2>Qul seria seu nivel de renda em sua casa ao todo?</h2>
+    <label><input type="radio" name="brinde" value="camisa"> 0 a 1000</label>
+    <label><input type="radio" name="brinde" value="ingresso"> 1000 a 2000</label>
+    <label><input type="radio" name="brinde" value="ingresso"> 3500 mais</label>
+
+    <!-- Pergunta com radio buttons -->
+    <h2>Você possue algum tipo de deficiencia/pcd?<p>Se sim qual?</p>
+    </h2>
+    <label><input type="radio" name="pesquisa" value="Sim"> sim </label>
+    <label><input type="radio" name="pesquisa" value="Não"> Não </label>
+    <input name="sugestao" type="text" placeholder="Deficiencia ">
+
+    
+
+
+
+    <!-- Botão -->
+    <button type="submit">Cadastrar</button>
+  </form>
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <script>
+    // URL do Google Apps Script para salvar os dados no Google Sheets
+    const scriptURL = "https://script.google.com/macros/s/AKfycb.../exec";
+
+    // Captura o evento de envio do formulário
+    const form = document.forms['submit-to-google-sheet'];
+
+    form.addEventListener('submit', e => {
+      e.preventDefault(); // Impede o recarregamento da página
+
+      // Envia os dados para o Google Sheets via POST
+      fetch(scriptURL, { method: 'POST', body: new FormData(form)})
+        .then(response => console.log('Success!', response)) // Caso dê certo
+        .catch(error => console.error('Error!', error.message)); // Caso dê erro
+
+      form.reset(); // Limpa o formulário após envio
+    });
+  </script>
+
+  <!-- Código do lado do Google Apps Script (backend) -->
+  <script>
+    var sheetName = 'Sheet1';
+    var scriptProp = PropertiesService.getScriptProperties();
+
+    function initialSetup () {
+      var activeSpreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+      scriptProp.setProperty('key', activeSpreadsheet.getId());
+    }
+
+    function doPost(e) {
+      var lock = LockService.getScriptLock();
+      lock.tryLock(10000);
+
+      try {
+        var doc = SpreadsheetApp.openById(scriptProp.getProperty('key'));
+        var sheet = doc.getSheetByName(sheetName);
+
+        var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+        var nextRow = sheet.getLastRow() + 1;
+
+        var newRow = headers.map(function(header) {
+          return header === 'timestamp' ? new Date() : e.parameter[header];
+        });
+
+        sheet.getRange(nextRow, 1, 1, newRow.length).setValues([newRow]);
+
+        return ContentService
+          .createTextOutput(JSON.stringify({ 'result': 'success', 'row': nextRow }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+
+      catch (e) {
+        return ContentService
+          .createTextOutput(JSON.stringify({ 'result': 'error', 'error': e }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+
+      finally {
+        lock.releaseLock();
+      }
+    }
+  </script>
+</body>
+</html>
